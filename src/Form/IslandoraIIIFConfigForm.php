@@ -2,11 +2,9 @@
 
 namespace Drupal\islandora_iiif\Form;
 
-use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Component\Utility\UrlHelper;
-use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -24,26 +22,14 @@ class IslandoraIIIFConfigForm extends ConfigFormBase {
   protected $httpClient;
 
   /**
-   * IslandoraIIIFConfigForm constructor.
-   *
-   * @param \GuzzleHttp\ClientInterface $http_client
-   *   A Guzzle client object.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The config factory service.
-   */
-  public function __construct(ClientInterface $http_client, ConfigFactoryInterface $config_factory) {
-    parent::__construct($config_factory);
-    $this->httpClient = $http_client;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('http_client'),
-      $container->get('config.factory')
-    );
+    // Let ConfigFormBase build the instance with its own constructor
+    // arguments (config.factory, config.typed since Drupal 10.2).
+    $instance = parent::create($container);
+    $instance->httpClient = $container->get('http_client');
+    return $instance;
   }
 
   /**
