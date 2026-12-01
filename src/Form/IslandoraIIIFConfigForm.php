@@ -5,8 +5,7 @@ namespace Drupal\islandora_iiif\Form;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Component\Utility\UrlHelper;
-use GuzzleHttp\Exception\ClientException;
-use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\GuzzleException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -128,10 +127,8 @@ class IslandoraIIIFConfigForm extends ConfigFormBase {
       $result = $this->httpClient->head($server_uri);
       return ($result->getStatusCode() == 200);
     }
-    catch (ClientException $e) {
-      return FALSE;
-    }
-    catch (ConnectException $e) {
+    catch (GuzzleException $e) {
+      // 4xx and 5xx answers, connection failures, too many redirects...
       return FALSE;
     }
 
