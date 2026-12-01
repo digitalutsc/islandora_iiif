@@ -556,8 +556,10 @@ class IIIFManifest extends StylePluginBase {
   protected function defineOptions() {
     $options = parent::defineOptions();
 
-    $options['iiif_tile_field'] = ['default' => ''];
-    $options['iiif_ocr_file_field'] = ['default' => ''];
+    $options['iiif_tile_field'] = ['default' => []];
+    $options['iiif_ocr_file_field'] = ['default' => []];
+    $options['structured_text_term_uri'] = ['default' => ''];
+    $options['search_endpoint'] = ['default' => ''];
 
     return $options;
   }
@@ -715,7 +717,8 @@ class IIIFManifest extends StylePluginBase {
   protected function getStructuredTextTerm() : ?TermInterface {
     if (!$this->structuredTextTermMemoized) {
       $this->structuredTextTermMemoized = TRUE;
-      $this->structuredTextTerm = Utils::getTermForUri($this->options['structured_text_term_uri']);
+      $uri = $this->options['structured_text_term_uri'];
+      $this->structuredTextTerm = $uri ? Utils::getTermForUri($uri) : NULL;
     }
 
     return $this->structuredTextTerm;
