@@ -435,7 +435,8 @@ class IIIFManifest extends StylePluginBase {
       if ($mime_type === 'image/tiff' && (!$width || !$height)) {
         $uri = $image->entity->getFileUri();
         $path = $this->fileSystem->realpath($uri);
-        $image_size = getimagesize($path);
+        // The file may be missing, or have no local path (realpath() FALSE).
+        $image_size = $path && file_exists($path) ? getimagesize($path) : FALSE;
         if ($image_size) {
           $width = $image_size[0];
           $height = $image_size[1];
