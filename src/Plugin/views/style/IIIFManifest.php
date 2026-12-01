@@ -253,13 +253,13 @@ class IIIFManifest extends StylePluginBase {
           $json['sequences'][0]['canvases'][] = $tile_source;
         }
       }
+
+      // Add a search endpoint if one is defined.
+      $this->addSearchEndpoint($json, $url_components);
     }
     unset($this->view->row_index);
 
     $content_type = 'json';
-
-    // Add a search endpoint if one is defined.
-    $this->addSearchEndpoint($json, $url_components);
 
     // Give other modules a chance to alter the manifest.
     $this->moduleHandler->alter('islandora_iiif_manifest', $json, $this);
