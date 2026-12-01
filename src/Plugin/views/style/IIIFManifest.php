@@ -702,8 +702,8 @@ class IIIFManifest extends StylePluginBase {
     $style_options = $form_state->getValue('style_options');
     $tid = $style_options['structured_text_term'];
     unset($style_options['structured_text_term']);
-    $term = $this->entityTypeManager->getStorage('taxonomy_term')->load($tid);
-    $style_options['structured_text_term_uri'] = Utils::getUriForTerm($term);
+    $term = $tid ? $this->entityTypeManager->getStorage('taxonomy_term')->load($tid) : NULL;
+    $style_options['structured_text_term_uri'] = $term ? Utils::getUriForTerm($term) : NULL;
     $form_state->setValue('style_options', $style_options);
     parent::submitOptionsForm($form, $form_state);
   }
