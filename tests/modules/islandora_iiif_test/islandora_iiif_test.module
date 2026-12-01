@@ -1,0 +1,29 @@
+<?php
+
+/**
+ * @file
+ * Implements the islandora_iiif alter hooks for the tests.
+ *
+ * Both hooks do nothing unless the state key "islandora_iiif_test.alter" is
+ * set, so they only take part in the tests that check them.
+ */
+
+use Drupal\views\ResultRow;
+
+/**
+ * Implements hook_islandora_iiif_manifest_alter().
+ */
+function islandora_iiif_test_islandora_iiif_manifest_alter(array &$json, $style_plugin) {
+  if (\Drupal::state()->get('islandora_iiif_test.alter')) {
+    $json['attribution'] = 'Altered by ' . $style_plugin->getPluginId();
+  }
+}
+
+/**
+ * Implements hook_islandora_iiif_manifest_canvas_alter().
+ */
+function islandora_iiif_test_islandora_iiif_manifest_canvas_alter(array &$canvas, ResultRow $row, array $options) {
+  if (\Drupal::state()->get('islandora_iiif_test.alter')) {
+    $canvas['label'] .= ' (row ' . $row->index . ', ' . $options['views_plugin']->getPluginId() . ')';
+  }
+}
