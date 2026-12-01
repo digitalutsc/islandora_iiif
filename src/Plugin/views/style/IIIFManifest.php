@@ -213,7 +213,8 @@ class IIIFManifest extends StylePluginBase {
       $metadata = [];
       if ($node_id && is_numeric($node_id)) {
         $node = $this->entityTypeManager->getStorage('node')->load($node_id);
-        if ($node) {
+        // Only describe a node the visitor may see.
+        if ($node && $node->access('view')) {
           $metadata[] = [
             'label' => 'Title',
             'value' => $node->getTitle(),
@@ -543,11 +544,15 @@ class IIIFManifest extends StylePluginBase {
       $params = Url::fromUserInput($content_path)->getRouteParameters();
       if (isset($params['node'])) {
         $node = $this->entityTypeManager->getStorage('node')->load($params['node']);
-        $entity_title = $node->getTitle();
+        if ($node && $node->access('view')) {
+          $entity_title = $node->getTitle();
+        }
       }
       elseif (isset($params['media'])) {
         $media = $this->entityTypeManager->getStorage('media')->load($params['media']);
-        $entity_title = $media->getName();
+        if ($media && $media->access('view')) {
+          $entity_title = $media->getName();
+        }
       }
     }
     catch (\InvalidArgumentException $e) {
