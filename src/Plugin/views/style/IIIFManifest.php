@@ -442,14 +442,14 @@ class IIIFManifest extends StylePluginBase {
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The entity at the current row.
-   * @param int $id
-   *   The ID of the book node.
+   * @param int|null $id
+   *   The ID of the book node, or NULL if the manifest is not a node's.
    *
    * @return string|false
    *   The absolute URL of the current row's structured text,
    *   or FALSE if none.
    */
-  protected function getOcrUrl(EntityInterface $entity, int $id) {
+  protected function getOcrUrl(EntityInterface $entity, ?int $id) {
     $ocr_url = FALSE;
     $iiif_ocr_file_field = !empty($this->options['iiif_ocr_file_field']) ? array_filter(array_values($this->options['iiif_ocr_file_field'])) : [];
     $ocrField = count($iiif_ocr_file_field) > 0 ? $this->view->field[$iiif_ocr_file_field[0]] : NULL;
@@ -492,8 +492,8 @@ class IIIFManifest extends StylePluginBase {
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The entity.
-   * @param int $id
-   *   The ID of the book node.
+   * @param int|null $id
+   *   The ID of the book node, or NULL if the manifest is not a node's.
    *
    * @return \Drupal\node\NodeInterface
    *   Parent node.
@@ -502,7 +502,7 @@ class IIIFManifest extends StylePluginBase {
    *   Method $field->first() throws if data structure is unset and no item can
    *   be created.
    */
-  protected function getParentNode(EntityInterface $entity, int $id) {
+  protected function getParentNode(EntityInterface $entity, ?int $id) {
     if (!$id) {
       return NULL;
     }
