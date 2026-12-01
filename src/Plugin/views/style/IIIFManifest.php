@@ -414,28 +414,31 @@ class IIIFManifest extends StylePluginBase {
         $info_json = $this->httpClient->get($iiif_url)->getBody();
       }
       $resource = json_decode($info_json, TRUE);
-      $width = $resource['width'];
-      $height = $resource['height'];
+      // The answer may not be an info.json (e.g. a proxy's error page).
+      $width = $resource['width'] ?? NULL;
+      $height = $resource['height'] ?? NULL;
     }
     catch (ClientException | ServerException | ConnectException $e) {
-      // If we couldn't get the info.json from IIIF
-      // try seeing if we can get it from Drupal.
-      if (empty($width) || empty($height)) {
-        // Get the image properties so we know the image width/height.
-        $properties = $image->getProperties();
-        $width = $properties['width'] ?? 0;
-        $height = $properties['height'] ?? 0;
+      // Handled below.
+    }
 
-        // If this is a TIFF AND we don't know the width/height
-        // see if we can get the image size via PHP's core function.
-        if ($mime_type === 'image/tiff' && (!$width || !$height)) {
-          $uri = $image->entity->getFileUri();
-          $path = $this->fileSystem->realpath($uri);
-          $image_size = getimagesize($path);
-          if ($image_size) {
-            $width = $image_size[0];
-            $height = $image_size[1];
-          }
+    // If we couldn't get the info.json from IIIF
+    // try seeing if we can get it from Drupal.
+    if (empty($width) || empty($height)) {
+      // Get the image properties so we know the image width/height.
+      $properties = $image->getProperties();
+      $width = $properties['width'] ?? 0;
+      $height = $properties['height'] ?? 0;
+
+      // If this is a TIFF AND we don't know the width/height
+      // see if we can get the image size via PHP's core function.
+      if ($mime_type === 'image/tiff' && (!$width || !$height)) {
+        $uri = $image->entity->getFileUri();
+        $path = $this->fileSystem->realpath($uri);
+        $image_size = getimagesize($path);
+        if ($image_size) {
+          $width = $image_size[0];
+          $height = $image_size[1];
         }
       }
     }
