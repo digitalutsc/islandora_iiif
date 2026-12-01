@@ -219,7 +219,10 @@ class IIIFManifest extends StylePluginBase {
             'value' => $node->getTitle(),
           ];
           if ($node->hasField('field_rights') && !$node->get('field_rights')->isEmpty()) {
-            $rights_value = $node->get('field_rights')->entity ? $node->get('field_rights')->entity->label() : $node->get('field_rights')->getString();
+            $rights = $node->get('field_rights');
+            // A term's label, or the text of a text field (getString() would
+            // add the text format, e.g. "..., basic_html").
+            $rights_value = $rights->entity ? $rights->entity->label() : ($rights->value ?? $rights->getString());
             $metadata[] = [
               'label' => 'Rights Statement',
               'value' => $rights_value,
