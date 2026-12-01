@@ -291,8 +291,9 @@ class IIIFManifest extends StylePluginBase {
         /** @var \Drupal\Core\Field\FieldItemListInterface $images */
         $images = $entity->{$viewsField->definition['field_name']};
         foreach ($images as $image) {
-          if (!$image->entity->access('view')) {
-            // If the user does not have permission to view the file, skip it.
+          if (!$image->entity || !$image->entity->access('view')) {
+            // If the file is gone or the user does not have permission to
+            // view it, skip it.
             continue;
           }
 
@@ -459,7 +460,7 @@ class IIIFManifest extends StylePluginBase {
       if (!is_null($ocr_field_name)) {
         $ocrs = $ocr_entity->{$ocr_field_name};
         $ocr = $ocrs[0] ?? FALSE;
-        if ($ocr) {
+        if ($ocr && $ocr->entity) {
           $ocr_url = $ocr->entity->createFileUrl(FALSE);
         }
       }
@@ -479,8 +480,10 @@ class IIIFManifest extends StylePluginBase {
       if ($ocr_entity) {
         $ocr_file_source = $ocr_entity->getSource();
         $ocr_fid = $ocr_file_source->getSourceFieldValue($ocr_entity);
-        $ocr_file = $this->entityTypeManager->getStorage('file')->load($ocr_fid);
-        $ocr_url = $ocr_file->createFileUrl(FALSE);
+        $ocr_file = $ocr_fid ? $this->entityTypeManager->getStorage('file')->load($ocr_fid) : NULL;
+        if ($ocr_file) {
+          $ocr_url = $ocr_file->createFileUrl(FALSE);
+        }
       }
     }
 
