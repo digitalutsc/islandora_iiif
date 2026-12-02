@@ -213,13 +213,17 @@ class IIIFManifest extends StylePluginBase {
       $metadata = [];
       if ($node_id && is_numeric($node_id)) {
         $node = $this->entityTypeManager->getStorage('node')->load($node_id);
-        if ($node) {
+        // Only describe a node the visitor may see.
+        if ($node && $node->access('view')) {
           $metadata[] = [
             'label' => 'Title',
             'value' => $node->getTitle(),
           ];
           if ($node->hasField('field_rights') && !$node->get('field_rights')->isEmpty()) {
-            $rights_value = $node->get('field_rights')->entity ? $node->get('field_rights')->entity->label() : $node->get('field_rights')->getString();
+            $rights = $node->get('field_rights');
+            // A term's label, or the text of a text field (getString() would
+            // add the text format, e.g. "..., basic_html").
+            $rights_value = $rights->entity ? $rights->entity->label() : ($rights->value ?? $rights->getString());
             $metadata[] = [
               'label' => 'Rights Statement',
               'value' => $rights_value,
@@ -253,13 +257,13 @@ class IIIFManifest extends StylePluginBase {
           $json['sequences'][0]['canvases'][] = $tile_source;
         }
       }
+
+      // Add a search endpoint if one is defined.
+      $this->addSearchEndpoint($json, $url_components);
     }
     unset($this->view->row_index);
 
     $content_type = 'json';
-
-    // Add a search endpoint if one is defined.
-    $this->addSearchEndpoint($json, $url_components);
 
     // Give other modules a chance to alter the manifest.
     $this->moduleHandler->alter('islandora_iiif_manifest', $json, $this);
@@ -291,8 +295,9 @@ class IIIFManifest extends StylePluginBase {
         /** @var \Drupal\Core\Field\FieldItemListInterface $images */
         $images = $entity->{$viewsField->definition['field_name']};
         foreach ($images as $image) {
-          if (!$image->entity->access('view')) {
-            // If the user does not have permission to view the file, skip it.
+          if (!$image->entity || !$image->entity->access('view')) {
+            // If the file is gone or the user does not have permission to
+            // view it, skip it.
             continue;
           }
 
@@ -409,28 +414,32 @@ class IIIFManifest extends StylePluginBase {
         $info_json = $this->httpClient->get($iiif_url)->getBody();
       }
       $resource = json_decode($info_json, TRUE);
-      $width = $resource['width'];
-      $height = $resource['height'];
+      // The answer may not be an info.json (e.g. a proxy's error page).
+      $width = $resource['width'] ?? NULL;
+      $height = $resource['height'] ?? NULL;
     }
     catch (ClientException | ServerException | ConnectException $e) {
-      // If we couldn't get the info.json from IIIF
-      // try seeing if we can get it from Drupal.
-      if (empty($width) || empty($height)) {
-        // Get the image properties so we know the image width/height.
-        $properties = $image->getProperties();
-        $width = $properties['width'] ?? 0;
-        $height = $properties['height'] ?? 0;
+      // Handled below.
+    }
 
-        // If this is a TIFF AND we don't know the width/height
-        // see if we can get the image size via PHP's core function.
-        if ($mime_type === 'image/tiff' && (!$width || !$height)) {
-          $uri = $image->entity->getFileUri();
-          $path = $this->fileSystem->realpath($uri);
-          $image_size = getimagesize($path);
-          if ($image_size) {
-            $width = $image_size[0];
-            $height = $image_size[1];
-          }
+    // If we couldn't get the info.json from IIIF
+    // try seeing if we can get it from Drupal.
+    if (empty($width) || empty($height)) {
+      // Get the image properties so we know the image width/height.
+      $properties = $image->getProperties();
+      $width = $properties['width'] ?? 0;
+      $height = $properties['height'] ?? 0;
+
+      // If this is a TIFF AND we don't know the width/height
+      // see if we can get the image size via PHP's core function.
+      if ($mime_type === 'image/tiff' && (!$width || !$height)) {
+        $uri = $image->entity->getFileUri();
+        $path = $this->fileSystem->realpath($uri);
+        // The file may be missing, or have no local path (realpath() FALSE).
+        $image_size = $path && file_exists($path) ? getimagesize($path) : FALSE;
+        if ($image_size) {
+          $width = $image_size[0];
+          $height = $image_size[1];
         }
       }
     }
@@ -442,14 +451,14 @@ class IIIFManifest extends StylePluginBase {
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The entity at the current row.
-   * @param int $id
-   *   The ID of the book node.
+   * @param int|null $id
+   *   The ID of the book node, or NULL if the manifest is not a node's.
    *
    * @return string|false
    *   The absolute URL of the current row's structured text,
    *   or FALSE if none.
    */
-  protected function getOcrUrl(EntityInterface $entity, int $id) {
+  protected function getOcrUrl(EntityInterface $entity, ?int $id) {
     $ocr_url = FALSE;
     $iiif_ocr_file_field = !empty($this->options['iiif_ocr_file_field']) ? array_filter(array_values($this->options['iiif_ocr_file_field'])) : [];
     $ocrField = count($iiif_ocr_file_field) > 0 ? $this->view->field[$iiif_ocr_file_field[0]] : NULL;
@@ -459,7 +468,7 @@ class IIIFManifest extends StylePluginBase {
       if (!is_null($ocr_field_name)) {
         $ocrs = $ocr_entity->{$ocr_field_name};
         $ocr = $ocrs[0] ?? FALSE;
-        if ($ocr) {
+        if ($ocr && $ocr->entity) {
           $ocr_url = $ocr->entity->createFileUrl(FALSE);
         }
       }
@@ -479,8 +488,10 @@ class IIIFManifest extends StylePluginBase {
       if ($ocr_entity) {
         $ocr_file_source = $ocr_entity->getSource();
         $ocr_fid = $ocr_file_source->getSourceFieldValue($ocr_entity);
-        $ocr_file = $this->entityTypeManager->getStorage('file')->load($ocr_fid);
-        $ocr_url = $ocr_file->createFileUrl(FALSE);
+        $ocr_file = $ocr_fid ? $this->entityTypeManager->getStorage('file')->load($ocr_fid) : NULL;
+        if ($ocr_file) {
+          $ocr_url = $ocr_file->createFileUrl(FALSE);
+        }
       }
     }
 
@@ -492,8 +503,8 @@ class IIIFManifest extends StylePluginBase {
    *
    * @param \Drupal\Core\Entity\EntityInterface $entity
    *   The entity.
-   * @param int $id
-   *   The ID of the book node.
+   * @param int|null $id
+   *   The ID of the book node, or NULL if the manifest is not a node's.
    *
    * @return \Drupal\node\NodeInterface
    *   Parent node.
@@ -502,7 +513,7 @@ class IIIFManifest extends StylePluginBase {
    *   Method $field->first() throws if data structure is unset and no item can
    *   be created.
    */
-  protected function getParentNode(EntityInterface $entity, int $id) {
+  protected function getParentNode(EntityInterface $entity, ?int $id) {
     if (!$id) {
       return NULL;
     }
@@ -537,11 +548,15 @@ class IIIFManifest extends StylePluginBase {
       $params = Url::fromUserInput($content_path)->getRouteParameters();
       if (isset($params['node'])) {
         $node = $this->entityTypeManager->getStorage('node')->load($params['node']);
-        $entity_title = $node->getTitle();
+        if ($node && $node->access('view')) {
+          $entity_title = $node->getTitle();
+        }
       }
       elseif (isset($params['media'])) {
         $media = $this->entityTypeManager->getStorage('media')->load($params['media']);
-        $entity_title = $media->getName();
+        if ($media && $media->access('view')) {
+          $entity_title = $media->getName();
+        }
       }
     }
     catch (\InvalidArgumentException $e) {
@@ -556,8 +571,10 @@ class IIIFManifest extends StylePluginBase {
   protected function defineOptions() {
     $options = parent::defineOptions();
 
-    $options['iiif_tile_field'] = ['default' => ''];
-    $options['iiif_ocr_file_field'] = ['default' => ''];
+    $options['iiif_tile_field'] = ['default' => []];
+    $options['iiif_ocr_file_field'] = ['default' => []];
+    $options['structured_text_term_uri'] = ['default' => ''];
+    $options['search_endpoint'] = ['default' => ''];
 
     return $options;
   }
@@ -700,8 +717,8 @@ class IIIFManifest extends StylePluginBase {
     $style_options = $form_state->getValue('style_options');
     $tid = $style_options['structured_text_term'];
     unset($style_options['structured_text_term']);
-    $term = $this->entityTypeManager->getStorage('taxonomy_term')->load($tid);
-    $style_options['structured_text_term_uri'] = Utils::getUriForTerm($term);
+    $term = $tid ? $this->entityTypeManager->getStorage('taxonomy_term')->load($tid) : NULL;
+    $style_options['structured_text_term_uri'] = $term ? Utils::getUriForTerm($term) : NULL;
     $form_state->setValue('style_options', $style_options);
     parent::submitOptionsForm($form, $form_state);
   }
@@ -715,7 +732,8 @@ class IIIFManifest extends StylePluginBase {
   protected function getStructuredTextTerm() : ?TermInterface {
     if (!$this->structuredTextTermMemoized) {
       $this->structuredTextTermMemoized = TRUE;
-      $this->structuredTextTerm = Utils::getTermForUri($this->options['structured_text_term_uri']);
+      $uri = $this->options['structured_text_term_uri'];
+      $this->structuredTextTerm = $uri ? Utils::getTermForUri($uri) : NULL;
     }
 
     return $this->structuredTextTerm;

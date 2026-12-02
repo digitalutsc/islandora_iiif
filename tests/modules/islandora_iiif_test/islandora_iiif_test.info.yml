@@ -1,0 +1,6 @@
+name: 'Islandora IIIF test'
+type: module
+description: 'Implements the islandora_iiif alter hooks for the tests.'
+package: Testing
+dependencies:
+  - islandora_iiif:islandora_iiif
